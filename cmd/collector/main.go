@@ -35,6 +35,8 @@ func run() int {
 	client := &http.Client{Timeout: 30 * time.Second}
 	svc, err := collector.NewService([]scraper.Scraper{
 		scraper.NewKabum(client),
+		scraper.NewAmazon(client),
+		scraper.NewBoaDica(client),
 	}, 60*time.Second)
 	if err != nil {
 		log.Error("iniciando serviço", "err", err)

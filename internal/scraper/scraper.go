@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/Sc4rlxrd/datacollector-go/internal/domain"
 	"github.com/Sc4rlxrd/datacollector-go/internal/price"
 )
@@ -54,3 +55,31 @@ var foldReplacer = strings.NewReplacer(
 
 // fold: minúsculas, sem acento, espaços colapsados (equivale ao normalize() do Java).
 func fold(s string) string { return normalizeSpaces(foldReplacer.Replace(strings.ToLower(s))) }
+
+func firstText(doc *goquery.Document, selectors ...string) string {
+	for _, sel := range selectors {
+		out := ""
+		doc.Find(sel).EachWithBreak(func(_ int, s *goquery.Selection) bool {
+			out = normalizeSpaces(s.Text())
+			return out == ""
+		})
+		if out != "" {
+			return out
+		}
+	}
+	return ""
+}
+
+func firstAttr(doc *goquery.Document, attr string, selectors ...string) string {
+	for _, sel := range selectors {
+		out := ""
+		doc.Find(sel).EachWithBreak(func(_ int, s *goquery.Selection) bool {
+			out = strings.TrimSpace(s.AttrOr(attr, ""))
+			return out == ""
+		})
+		if out != "" {
+			return out
+		}
+	}
+	return ""
+}

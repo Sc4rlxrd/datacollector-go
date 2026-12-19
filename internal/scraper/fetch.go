@@ -1,13 +1,20 @@
 package scraper
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/Sc4rlxrd/datacollector-go/internal/domain"
 )
 
@@ -15,6 +22,18 @@ const (
 	userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 	maxBody   = 8 << 20
 )
+
+func fetchDoc(ctx context.Context, c *http.Client, store domain.Store, rawURL string) (*goquery.Document, *url.URL, error) {
+	body, finalURL, err := fetch(ctx, c, store, rawURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
+	if err != nil {
+		return nil, nil, domain.NewError(domain.ErrUnknown, store, rawURL, "HTML ilegível", err)
+	}
+	return doc, finalURL, nil
+}
 
 // fetch faz o GET e já classifica falhas de rede e status HTTP.
 // Não setar Accept-Encoding à mão: o Go só descomprime gzip automaticamente se ele mesmo negociar.
@@ -38,8 +57,8 @@ func fetch(ctx context.Context, c *http.Client, store domain.Store, rawURL strin
 		return nil, nil, domain.NewError(domain.ErrProductNotFound, store, rawURL, "HTTP "+resp.Status, nil)
 	case sc == http.StatusForbidden:
 		return nil, nil, domain.NewError(domain.ErrAntiBot, store, rawURL, "HTTP 403: acesso bloqueado", nil)
-	case sc == http.StatusTooManyRequests:
-		return nil, nil, domain.NewError(domain.ErrRateLimited, store, rawURL, "HTTP 429", nil)
+	case sc == http.StatusTooManyRequests || sc == http.StatusServiceUnavailable:
+		return nil, nil, domain.NewError(domain.ErrRateLimited, store, rawURL, "HTTP "+resp.Status, nil)
 	case sc >= 400:
 		return nil, nil, domain.NewError(domain.ErrUnknown, store, rawURL, "HTTP "+resp.Status, nil)
 	}
@@ -47,6 +66,9 @@ func fetch(ctx context.Context, c *http.Client, store domain.Store, rawURL strin
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
 		return nil, nil, classifyTransport(err, store, rawURL)
+	}
+	if dir := os.Getenv("COLLECTOR_DEBUG_DIR"); dir != "" {
+		dumpBody(dir, store, body)
 	}
 	return body, resp.Request.URL, nil
 }
@@ -60,4 +82,11 @@ func classifyTransport(err error, store domain.Store, rawURL string) error {
 		return err // cancelamento pelo usuário, o runner trata
 	}
 	return domain.NewError(domain.ErrNetwork, store, rawURL, "erro de rede", err)
+}
+
+// dumpBody grava o corpo recebido quando COLLECTOR_DEBUG_DIR está definido.
+func dumpBody(dir string, store domain.Store, body []byte) {
+	_ = os.MkdirAll(dir, 0o755)
+	name := fmt.Sprintf("%s-%d.html", strings.ReplaceAll(strings.ToLower(string(store)), " ", "-"), time.Now().UnixNano())
+	_ = os.WriteFile(filepath.Join(dir, name), body, 0o644)
 }
