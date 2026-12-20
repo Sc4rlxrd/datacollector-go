@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"time"
 	_ "time/tzdata" // fuso embutido: a imagem alpine não traz zoneinfo
 
+	"github.com/Sc4rlxrd/datacollector-go/internal/browser"
 	"github.com/Sc4rlxrd/datacollector-go/internal/collector"
 	"github.com/Sc4rlxrd/datacollector-go/internal/scraper"
 )
@@ -33,11 +33,15 @@ func run() int {
 	defer stop()
 
 	client := &http.Client{Timeout: 30 * time.Second}
+
+	chrome := browser.New()
+	defer chrome.Close() // só faz algo se o navegador chegou a ser usado
+
 	svc, err := collector.NewService([]scraper.Scraper{
 		scraper.NewKabum(client),
-		scraper.NewAmazon(client),
 		scraper.NewBoaDica(client),
-	}, 60*time.Second)
+		scraper.NewAmazon(chrome),
+	}, 90*time.Second) // folga para a primeira conexão com o navegador
 	if err != nil {
 		log.Error("iniciando serviço", "err", err)
 		return 2
@@ -60,5 +64,5 @@ func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
-	return fmt.Sprint(def)
+	return def
 }
