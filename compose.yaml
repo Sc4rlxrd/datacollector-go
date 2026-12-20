@@ -1,0 +1,8 @@
+services:
+  chrome:
+    image: chromedp/headless-shell:latest # depois, fixe uma tag de versão (veja hub.docker.com/r/chromedp/headless-shell)
+    container_name: chrome-headless
+    restart: "no"
+    shm_size: 512m
+    ports:
+      - "127.0.0.1:9222:9222" # só loopback: essa porta dá controle total do navegador
