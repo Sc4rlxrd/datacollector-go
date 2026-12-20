@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 
 	"github.com/Sc4rlxrd/datacollector-go/internal/domain"
 )
+
+const challengeWait = 8 * time.Second
 
 // Fetcher mantém um único navegador por rodada, iniciado só no primeiro uso,
 // e abre uma aba nova por URL. Satisfaz scraper.Fetcher.
@@ -118,7 +121,7 @@ func (f *Fetcher) Fetch(ctx context.Context, store domain.Store, rawURL string) 
 		return nil, nil, classify(ctx, err, store, rawURL, "não foi possível iniciar ou conectar ao navegador")
 	}
 
-	tabCtx, cancelTab := chromedp.NewContext(browserCtx) // aba nova no mesmo navegador
+	tabCtx, cancelTab := chromedp.NewContext(browserCtx, chromedp.WithNewBrowserContext()) // sessão isolada por URL
 	defer cancelTab()
 	stop := context.AfterFunc(ctx, cancelTab) // prazo ou cancelamento de quem chamou fecha a aba
 	defer stop()
@@ -128,11 +131,22 @@ func (f *Fetcher) Fetch(ctx context.Context, store domain.Store, rawURL string) 
 		return fail(err)
 	}
 	if resp != nil {
-		if serr := statusError(int(resp.Status), store, rawURL); serr != nil {
-			if h, herr := chromedp.Run(tabCtx, chromedp.OuterHTML(chromedp.CSS("html"))); herr == nil {
-				dump(store, h) // guarda a página de bloqueio para diagnóstico
+		status := int(resp.Status)
+		if serr := statusError(status, store, rawURL); serr != nil {
+			cleared := false
+			if status == 403 || status == 503 {
+				started := time.Now()
+				// Verificação automática do Cloudflare: vem com 403/503 e se libera sozinha.
+				cleared = clearChallenge(ctx, tabCtx, challengeWait)
+				slog.Info("verificação automática do site",
+					"store", store, "liberada", cleared, "espera", time.Since(started).Round(100*time.Millisecond))
 			}
-			return nil, nil, serr
+			if !cleared {
+				if h, herr := chromedp.Run(tabCtx, chromedp.OuterHTML(chromedp.CSS("html"))); herr == nil {
+					dump(store, h) // guarda a página de bloqueio para diagnóstico
+				}
+				return nil, nil, serr
+			}
 		}
 	}
 
@@ -218,4 +232,34 @@ func dump(store domain.Store, html string) {
 	_ = os.MkdirAll(dir, 0o755)
 	name := fmt.Sprintf("%s-browser-%d.html", strings.ReplaceAll(strings.ToLower(string(store)), " ", "-"), time.Now().UnixNano())
 	_ = os.WriteFile(filepath.Join(dir, name), []byte(html), 0o644)
+}
+
+func isChallengeTitle(title string) bool {
+	t := strings.ToLower(title)
+	return strings.Contains(t, "just a moment") || strings.Contains(t, "um momento")
+}
+
+// clearChallenge devolve true se a aba estava numa verificação automática ("Just a moment...")
+// e ela terminou sozinha dentro do prazo. Se o título não for de verificação, devolve false de imediato.
+func clearChallenge(ctx, tab context.Context, maxWait time.Duration) bool {
+	deadline := time.Now().Add(maxWait)
+	seen := false
+	for {
+		title, err := chromedp.Run(tab, chromedp.Title())
+		if err != nil {
+			return false
+		}
+		if !isChallengeTitle(title) {
+			return seen
+		}
+		seen = true
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-time.After(time.Second):
+		case <-ctx.Done():
+			return false
+		}
+	}
 }
