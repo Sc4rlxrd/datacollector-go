@@ -2,7 +2,6 @@ package scraper
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -15,15 +14,15 @@ import (
 
 var boaDicaPriceRe = regexp.MustCompile(`R\$\s*([0-9.]+,[0-9]{2})`)
 
-type BoaDica struct{ client *http.Client }
+type BoaDica struct{ fetcher Fetcher }
 
-func NewBoaDica(c *http.Client) *BoaDica { return &BoaDica{client: c} }
+func NewBoaDica(f Fetcher) *BoaDica { return &BoaDica{fetcher: f} }
 
 func (b *BoaDica) Store() domain.Store      { return domain.StoreBoaDica }
 func (b *BoaDica) Supports(u *url.URL) bool { return hostMatches(u, "boadica.com.br") }
 
 func (b *BoaDica) Scrape(ctx context.Context, rawURL string) (Scraped, error) {
-	doc, _, err := fetchDoc(ctx, b.client, domain.StoreBoaDica, rawURL)
+	doc, _, err := b.fetcher.Fetch(ctx, domain.StoreBoaDica, rawURL)
 	if err != nil {
 		return Scraped{}, err
 	}

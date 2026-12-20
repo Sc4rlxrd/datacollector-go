@@ -39,7 +39,7 @@ func run() int {
 
 	svc, err := collector.NewService([]scraper.Scraper{
 		scraper.NewKabum(client),
-		scraper.NewBoaDica(client),
+		scraper.NewBoaDica(chrome),
 		scraper.NewAmazon(chrome),
 	}, 90*time.Second) // folga para a primeira conexão com o navegador
 	if err != nil {

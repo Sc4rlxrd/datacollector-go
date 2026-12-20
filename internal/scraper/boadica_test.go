@@ -48,7 +48,7 @@ func TestBoaDica_Scrape(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
-			got, err := NewBoaDica(http.DefaultClient).Scrape(ctx, serve(t, 200, tt.body))
+			got, err := NewBoaDica(NewHTTPFetcher(http.DefaultClient)).Scrape(ctx, serve(t, 200, tt.body))
 
 			if tt.wantErr != "" {
 				if domain.TypeOf(err) != tt.wantErr {
@@ -67,7 +67,7 @@ func TestBoaDica_Scrape(t *testing.T) {
 }
 
 func TestBoaDica_Supports(t *testing.T) {
-	b := NewBoaDica(http.DefaultClient)
+	b := NewBoaDica(NewHTTPFetcher(http.DefaultClient))
 	tests := map[string]bool{
 		"https://www.boadica.com.br/produtos/p123": true,
 		"https://boadica.com.br/produtos/p123":     true,
