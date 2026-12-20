@@ -2,7 +2,6 @@ package scraper
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 
 	"github.com/PuerkitoBio/goquery"
@@ -11,9 +10,9 @@ import (
 	"github.com/Sc4rlxrd/datacollector-go/internal/price"
 )
 
-type Amazon struct{ client *http.Client }
+type Amazon struct{ fetcher Fetcher }
 
-func NewAmazon(c *http.Client) *Amazon { return &Amazon{client: c} }
+func NewAmazon(f Fetcher) *Amazon { return &Amazon{fetcher: f} }
 
 func (a *Amazon) Store() domain.Store { return domain.StoreAmazon }
 
@@ -22,7 +21,7 @@ func (a *Amazon) Supports(u *url.URL) bool {
 }
 
 func (a *Amazon) Scrape(ctx context.Context, rawURL string) (Scraped, error) {
-	doc, _, err := fetchDoc(ctx, a.client, domain.StoreAmazon, rawURL)
+	doc, _, err := a.fetcher.Fetch(ctx, domain.StoreAmazon, rawURL)
 	if err != nil {
 		return Scraped{}, err
 	}
@@ -64,8 +63,10 @@ func (a *Amazon) Scrape(ctx context.Context, rawURL string) (Scraped, error) {
 	return Scraped{Model: model, Price: cents}, nil
 }
 
-// Marcadores baseados no que a página de captcha da Amazon costuma conter;
+// Confirmado com a página real: o bloqueio traz um formulário para /errors_page/validateCaptcha
+// ("Clique no botão abaixo para continuar comprando").
 func isAmazonBlock(doc *goquery.Document) bool {
+	doc.Find("script, style, noscript").Remove()
 	if doc.Find(`form[action*="validateCaptcha"]`).Length() > 0 {
 		return true
 	}

@@ -90,3 +90,17 @@ func dumpBody(dir string, store domain.Store, body []byte) {
 	name := fmt.Sprintf("%s-%d.html", strings.ReplaceAll(strings.ToLower(string(store)), " ", "-"), time.Now().UnixNano())
 	_ = os.WriteFile(filepath.Join(dir, name), body, 0o644)
 }
+
+// Fetcher baixa uma página e devolve o HTML já parseado. Há duas implementações
+// HTTP puro (leve) e navegador (pesado, só para lojas que bloqueiam HTTP).
+type Fetcher interface {
+	Fetch(ctx context.Context, store domain.Store, rawURL string) (*goquery.Document, *url.URL, error)
+}
+
+type httpFetcher struct{ client *http.Client }
+
+func NewHTTPFetcher(c *http.Client) Fetcher { return &httpFetcher{client: c} }
+
+func (h *httpFetcher) Fetch(ctx context.Context, store domain.Store, rawURL string) (*goquery.Document, *url.URL, error) {
+	return fetchDoc(ctx, h.client, store, rawURL)
+}

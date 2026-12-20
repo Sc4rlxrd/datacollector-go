@@ -65,7 +65,7 @@ func TestAmazon_Scrape(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
-			got, err := NewAmazon(http.DefaultClient).Scrape(ctx, serve(t, tt.status, tt.body))
+			got, err := NewAmazon(NewHTTPFetcher(http.DefaultClient)).Scrape(ctx, serve(t, tt.status, tt.body))
 
 			if tt.wantErr != "" {
 				if domain.TypeOf(err) != tt.wantErr {
@@ -84,7 +84,7 @@ func TestAmazon_Scrape(t *testing.T) {
 }
 
 func TestAmazon_Supports(t *testing.T) {
-	a := NewAmazon(http.DefaultClient)
+	a := NewAmazon(NewHTTPFetcher(http.DefaultClient))
 	tests := map[string]bool{
 		"https://www.amazon.com.br/dp/B0ABC": true,
 		"https://amazon.com.br/dp/B0ABC":     true,
