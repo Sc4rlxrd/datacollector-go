@@ -42,6 +42,7 @@ func run() int {
 		scraper.NewBoaDica(chrome),
 		scraper.NewAmazon(chrome),
 		scraper.NewTerabyte(chrome),
+		scraper.NewOLX(chrome),
 	}, 90*time.Second) // folga para a primeira conexão com o navegador
 	if err != nil {
 		log.Error("iniciando serviço", "err", err)
