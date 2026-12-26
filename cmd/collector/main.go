@@ -14,6 +14,7 @@ import (
 	"github.com/Sc4rlxrd/datacollector-go/internal/browser"
 	"github.com/Sc4rlxrd/datacollector-go/internal/collector"
 	"github.com/Sc4rlxrd/datacollector-go/internal/scraper"
+	"github.com/Sc4rlxrd/datacollector-go/internal/storage"
 )
 
 func main() { os.Exit(run()) }
@@ -22,6 +23,7 @@ func run() int {
 	var level slog.Level
 	_ = level.UnmarshalText([]byte(env("COLLECTOR_LOG_LEVEL", "INFO")))
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	slog.SetDefault(log)
 
 	delayMs, err := strconv.ParseInt(env("COLLECTOR_DELAY_MS", "8000"), 10, 64)
 	if err != nil || delayMs < 0 {
@@ -31,6 +33,13 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	repo, err := storage.Open(env("COLLECTOR_DB_PATH", "/app/data/price-monitor.db"))
+	if err != nil {
+		log.Error("abrindo banco de dados", "err", err)
+		return 2
+	}
+	defer repo.Close()
 
 	client := &http.Client{Timeout: 30 * time.Second}
 
@@ -43,7 +52,7 @@ func run() int {
 		scraper.NewAmazon(chrome),
 		scraper.NewTerabyte(chrome),
 		scraper.NewOLX(chrome),
-		scraper.NewMercadoLivre(chrome),
+		scraper.NewMercadoLivre(chrome), // Mercado Livre exige login, mas o scraper ainda fica travando nessa parte o ideal e usar api oficial
 	}, 90*time.Second) // folga para a primeira conexão com o navegador
 	if err != nil {
 		log.Error("iniciando serviço", "err", err)
@@ -56,7 +65,7 @@ func run() int {
 		Delay:      time.Duration(delayMs) * time.Millisecond,
 	}
 
-	if err := collector.NewRunner(cfg, svc, &collector.MemoryRepo{}, log).Run(ctx); err != nil {
+	if err := collector.NewRunner(cfg, svc, repo, log).Run(ctx); err != nil {
 		log.Error("rodada falhou", "err", err)
 		return 1
 	}
