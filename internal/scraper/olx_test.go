@@ -1,4 +1,3 @@
-
 package scraper
 
 import (
@@ -111,8 +110,8 @@ func TestOLX_Scrape(t *testing.T) {
 			wantPrice: 1690000,
 		},
 		{
-			name: "extrai nome e preço do ADVIEW",
-			html: olxAdViewPage,
+			name:      "extrai nome e preço do ADVIEW",
+			html:      olxAdViewPage,
 			wantModel: "Volkswagen Gol Geração III Power 1.6 MI Total Flex Mec. 4P 2005",
 			wantPrice: 1690000,
 		},
@@ -128,8 +127,8 @@ func TestOLX_Scrape(t *testing.T) {
 			wantPrice: 1690000,
 		},
 		{
-			name: "prioriza ADVIEW sobre JSON-LD",
-			html: olxAdViewPage + olxProductPage,
+			name:      "prioriza ADVIEW sobre JSON-LD",
+			html:      olxAdViewPage + olxProductPage,
 			wantModel: "Volkswagen Gol Geração III Power 1.6 MI Total Flex Mec. 4P 2005",
 			wantPrice: 1690000,
 		},

@@ -1,9 +1,8 @@
-
 package scraper
 
 import (
 	"context"
-	
+
 	"net/url"
 	"strings"
 
@@ -231,4 +230,3 @@ func validateMercadoLivreContent(
 
 	return nil
 }
-
