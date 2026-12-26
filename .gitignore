@@ -3,3 +3,4 @@ out/
 *.db-*
 .env
 *_real_test.go
+dadosParaDashBoards/

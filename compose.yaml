@@ -1,8 +1,76 @@
+name: price-monitor-go-test
+
 services:
   chrome:
-    image: chromedp/headless-shell:latest # depois, fixe uma tag de versão (veja hub.docker.com/r/chromedp/headless-shell)
-    container_name: chrome-headless
+    image: chromedp/headless-shell:latest
+    platform: ${TARGET_PLATFORM:-linux/amd64}
     restart: "no"
     shm_size: 512m
     ports:
-      - "127.0.0.1:9222:9222" # só loopback: essa porta dá controle total do navegador
+      - "127.0.0.1:9222:9222"
+    networks:
+      - egress
+
+  collector:
+    image: golang:1.26-alpine
+    platform: ${TARGET_PLATFORM:-linux/amd64}
+    working_dir: /src
+    command: ["go", "run", "./cmd/collector"]
+    init: true
+    restart: "no"
+
+    depends_on:
+      chrome:
+        condition: service_started
+
+    environment:
+      CHROME_REMOTE_URL: ws://chrome:9222/
+
+      COLLECTOR_URLS_FILE: /src/urls.txt
+      COLLECTOR_DB_PATH: /data/price-monitor.db
+      COLLECTOR_OUTPUT_FILE: /data/precos.json
+      COLLECTOR_DELAY_MS: "${COLLECTOR_DELAY_MS:-8000}"
+      COLLECTOR_LOG_LEVEL: "${COLLECTOR_LOG_LEVEL:-INFO}"
+
+    volumes:
+      - ./:/src:ro
+      - ${DATA_DIR:-./dadosParaDashBoards}:/data:rw
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+
+    networks:
+      - egress
+
+  dashboard:
+    image: ghcr.io/sc4rlxrd/price-monitor-dashboard:${IMAGE_TAG:-sha-741f1a9}
+    platform: ${TARGET_PLATFORM:-linux/amd64}
+
+    depends_on:
+      collector:
+        condition: service_completed_successfully
+
+    environment:
+      PRICE_DATA_FILE: /data/precos.json
+
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+
+    volumes:
+      - ${DATA_DIR:-./dadosParaDashBoards}:/data:ro
+
+    restart: unless-stopped
+    init: true
+
+    networks:
+      - frontend
+
+volumes:
+  go-mod-cache:
+  go-build-cache:
+
+networks:
+  frontend:
+    driver: bridge
+
+  egress:
+    driver: bridge
