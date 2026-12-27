@@ -12,10 +12,13 @@ services:
       - egress
 
   collector:
-    image: golang:1.26-alpine
+    build:
+      context: .
+      args:
+        UID: ${APP_UID:-1000}
+        GID: ${APP_GID:-1000}
+    image: ghcr.io/sc4rlxrd/datacollector-go:${COLLECTOR_IMAGE_TAG:-local}
     platform: ${TARGET_PLATFORM:-linux/amd64}
-    working_dir: /src
-    command: ["go", "run", "./cmd/collector"]
     init: true
     restart: "no"
 
@@ -26,17 +29,14 @@ services:
     environment:
       CHROME_REMOTE_URL: ws://chrome:9222/
 
-      COLLECTOR_URLS_FILE: /src/urls.txt
       COLLECTOR_DB_PATH: /data/price-monitor.db
       COLLECTOR_OUTPUT_FILE: /data/precos.json
       COLLECTOR_DELAY_MS: "${COLLECTOR_DELAY_MS:-8000}"
       COLLECTOR_LOG_LEVEL: "${COLLECTOR_LOG_LEVEL:-INFO}"
 
     volumes:
-      - ./:/src:ro
+      - ./urls.txt:/app/urls.txt:ro
       - ${DATA_DIR:-./dadosParaDashBoards}:/data:rw
-      - go-mod-cache:/go/pkg/mod
-      - go-build-cache:/root/.cache/go-build
 
     networks:
       - egress
@@ -63,10 +63,6 @@ services:
 
     networks:
       - frontend
-
-volumes:
-  go-mod-cache:
-  go-build-cache:
 
 networks:
   frontend:

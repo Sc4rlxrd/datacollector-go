@@ -4,3 +4,4 @@ out/
 .env
 *_real_test.go
 dadosParaDashBoards/
+data/

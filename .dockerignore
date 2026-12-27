@@ -1,0 +1,19 @@
+.git
+.gitignore
+.dockerignore
+Dockerfile
+compose.yaml
+README.md
+
+# dados e artefatos locais
+data/
+**/out
+*.db
+*.db-*
+.env
+
+# a watchlist é configuração: fica fora da imagem e entra por volume
+urls.txt
+
+# testes que dependem de páginas salvas localmente
+**/*_real_test.go
