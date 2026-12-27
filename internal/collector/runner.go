@@ -119,7 +119,7 @@ func (r *Runner) collectOne(ctx context.Context, rawURL string) error {
 		return err
 	}
 	if err := r.repo.Save(ctx, p); err != nil {
-		return domain.NewError(domain.ErrUnknown, p.Store, rawURL, "falha ao salvar o produto", err)
+		return domain.NewError(domain.ErrUnknown, p.Store, rawURL, "falha ao salvar o produto"+err.Error(), err)
 	}
 	r.log.Info("produto salvo", "store", p.Store, "model", p.Model, "price", p.Price.String())
 	return nil
