@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,5 +117,28 @@ func TestSQLite_JSONContractWithDashboard(t *testing.T) {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("JSON sem %s: %s", want, b)
 		}
+	}
+}
+
+func TestSQLite_OpenFailsWhenNotWritable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignora permissões de arquivo")
+	}
+	s, path := openTemp(t)
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	dir := filepath.Dir(path)
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+
+	if _, err := Open(path); err == nil {
+		t.Fatal("Open deveria falhar com o banco sem permissão de escrita")
 	}
 }

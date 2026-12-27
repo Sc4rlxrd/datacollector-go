@@ -47,6 +47,10 @@ func Open(path string) (*SQLite, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := checkWritable(db, path); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &SQLite{db: db}, nil
 }
 
@@ -107,3 +111,16 @@ func (s *SQLite) FindAll(ctx context.Context) ([]domain.Product, error) {
 }
 
 func (s *SQLite) Close() error { return s.db.Close() }
+
+// checkWritable regrava a versão atual do schema: falha cedo se o arquivo ou a pasta não aceitarem escrita
+// (por exemplo, banco criado por root e coletor rodando como usuário comum).
+func checkWritable(db *sql.DB, path string) error {
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		return fmt.Errorf("lendo versão do schema: %w", err)
+	}
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, version)); err != nil {
+		return fmt.Errorf("o banco não aceita escrita (confira o dono e as permissões de %s): %w", path, err)
+	}
+	return nil
+}
